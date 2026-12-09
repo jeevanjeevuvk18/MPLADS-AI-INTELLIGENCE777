@@ -2,7 +2,6 @@ from pathlib import Path
 from datetime import date
 import html
 import pandas as pd
-import plotly.express as px
 import streamlit as st
 
 from database import (
