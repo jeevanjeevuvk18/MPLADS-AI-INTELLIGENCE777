@@ -2,13 +2,68 @@ from pathlib import Path
 from datetime import date
 import html
 import pandas as pd
+import plotly.express as px
 import streamlit as st
 
-from database import (
-    supabase_client, load_source_projects, submit_feedback,
-    list_feedback, list_updates, add_project, add_update
-)
-from auth_backend import login_user, logout_user
+# Optional backend imports are guarded so a missing/mismatched backend file
+# does not prevent the public dashboard and CSV-based modules from loading.
+try:
+    import database as _database
+except Exception as _database_error:
+    _database = None
+    _DATABASE_IMPORT_ERROR = str(_database_error)
+else:
+    _DATABASE_IMPORT_ERROR = ""
+
+def _load_local_csvs(root):
+    frames = []
+    for filename, stage in [("mplads_recommended.csv", "Recommended"),
+                            ("mplads_sanctioned.csv", "Sanctioned"),
+                            ("mplads_completed.csv", "Completed")]:
+        path = root / filename
+        if path.exists():
+            try:
+                frame = pd.read_csv(path, low_memory=False)
+                if not frame.empty:
+                    frame["_STAGE"] = stage
+                    frames.append(frame)
+            except Exception:
+                pass
+    if not frames:
+        return pd.DataFrame(), "No source CSV files found beside app.py."
+    data = pd.concat(frames, ignore_index=True, sort=False)
+    key = "WORK_RECOMMENDATION_DTL_ID"
+    if key in data.columns:
+        data["_RANK"] = data["_STAGE"].map({"Recommended": 1, "Sanctioned": 2, "Completed": 3}).fillna(0)
+        data = data.sort_values("_RANK").replace(r"^\s*$", pd.NA, regex=True)
+        data = data.groupby(key, dropna=False, sort=False, as_index=False).last()
+        data = data.drop(columns=["_RANK"], errors="ignore")
+    return data.reset_index(drop=True), f"Loaded {len(data):,} combined lifecycle records from the supplied CSV files."
+
+def _backend_function(name, fallback):
+    return getattr(_database, name, fallback) if _database is not None else fallback
+
+def _no_backend(*args, **kwargs):
+    return False, "Backend is unavailable. Ensure database.py is uploaded beside app.py."
+
+def _empty_frame(*args, **kwargs):
+    return pd.DataFrame()
+
+supabase_client = _backend_function("supabase_client", lambda: None)
+load_source_projects = _backend_function("load_source_projects", _load_local_csvs)
+submit_feedback = _backend_function("submit_feedback", _no_backend)
+list_feedback = _backend_function("list_feedback", _empty_frame)
+list_updates = _backend_function("list_updates", _empty_frame)
+add_project = _backend_function("add_project", _no_backend)
+add_update = _backend_function("add_update", _no_backend)
+
+try:
+    from auth_backend import login_user, logout_user
+except Exception as _auth_import_error:
+    def login_user(email, password):
+        return False, "Login backend unavailable. Upload auth_backend.py and database.py beside app.py."
+    def logout_user():
+        st.session_state.pop("portal_user", None)
 
 ROOT = Path(__file__).parent
 st.set_page_config(page_title="MPLADS INTELLIGENCE", page_icon="🏛️", layout="wide")
