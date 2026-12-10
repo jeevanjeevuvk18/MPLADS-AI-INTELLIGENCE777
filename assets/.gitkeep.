@@ -1,12 +1,54 @@
-cm_photo.jpg
-minister_photo.jpg
-vidhana_soudha.jpg
-road.jpg
-bridge.jpg
-building.jpg
-water.jpg
-school.jpg
-health.jpg
-highway.jpg
-construction.jpg
-community.jpg
+import base64
+
+def hero():
+    photo = ASSETS / "vidhana_soudha.jpg"
+    emblem = ASSETS / "karnataka_emblem.png"
+
+    if photo.exists():
+        encoded = base64.b64encode(photo.read_bytes()).decode()
+        background = f"data:image/jpeg;base64,{encoded}"
+    else:
+        background = ""
+
+    left, right = st.columns([5, 1.2], vertical_alignment="center")
+
+    with left:
+        st.markdown(f"""
+        <div style="
+            min-height:300px;
+            padding:35px;
+            border-radius:18px;
+            color:white;
+            background:
+              linear-gradient(90deg,
+              rgba(10,35,28,.96),
+              rgba(10,35,28,.66)),
+              url('{background}') center 48% / cover no-repeat;
+            border-bottom:5px solid #B18A42;
+            display:flex;
+            flex-direction:column;
+            justify-content:center;">
+            <div style="color:#E4C77F;font-weight:800;
+                 letter-spacing:2px;font-size:12px;">
+                 GOVERNMENT OF KARNATAKA
+            </div>
+            <h1 style="color:white!important;font-size:42px;">
+                 MPLADS INTELLIGENCE
+            </h1>
+            <p style="color:white;font-size:16px;">
+                 Karnataka Infrastructure Development &
+                 Project Monitoring Portal
+            </p>
+        </div>
+        """, unsafe_allow_html=True)
+
+    with right:
+        if emblem.exists():
+            st.image(str(emblem), use_container_width=True)
+        else:
+            st.warning("Upload karnataka_emblem.png")
+        st.markdown(
+            f"<div style='text-align:center;color:#173D32;"
+            f"font-weight:800'>GOVERNMENT OF KARNATAKA</div>",
+            unsafe_allow_html=True
+        )
